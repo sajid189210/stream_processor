@@ -1,3 +1,5 @@
 node_modules
-inputs
-output
+inputs/*
+!inputs/.gitkeep
+output/*
+!output/.gitkeep
