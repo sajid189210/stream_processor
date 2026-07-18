@@ -15,20 +15,21 @@ A Node.js stream-based CSV to JSONL processor built with Node.js streams. This p
 The project uses a pipeline of transform streams:
 
 ```
-CSV File → ReadStream → RowTransform → CsvRowParser → ObjectTransform → JsonTransform → WriteStream → JSONL File
+CSV File → ReadStream → ProgressTransform → RowTransform → CsvRowParser → ObjectTransform → JsonTransform → WriteStream → JSONL File
 ```
 
 ### Stream Pipeline Components
 
-1. **`createReadStream`** - Reads the CSV file with UTF-8 encoding and a small highWaterMark (1KB) for memory efficiency
-2. **`RowTransform`** - Splits the incoming data stream into individual CSV rows (handles line endings)
-3. **`CsvRowParser`** - Parses each CSV row into an array of fields, handling:
+1. **`createReadStream`** - Reads the CSV file with UTF-8 encoding and a 64KB `highWaterMark` for balanced memory and throughput
+2. **`ProgressTransform`** - Tracks bytes read and displays a real-time progress bar in the terminal (requires `totalBytes` from `statSync`)
+3. **`RowTransform`** - Splits the incoming data stream into individual CSV rows (handles line endings)
+4. **`CsvRowParser`** - Parses each CSV row into an array of fields, handling:
    - Quoted fields
    - Escaped quotes (`""` → `"`)
    - Commas within quoted fields
-4. **`ObjectTransform`** - Converts arrays of values into objects using the first row as headers
-5. **`JsonTransform`** - Converts each object to a JSON string with pretty formatting
-6. **`createWriteStream`** - Writes JSONL output to `output/output.jsonl`
+5. **`ObjectTransform`** - Converts arrays of values into objects using the first row as headers
+6. **`JsonTransform`** - Converts each object to a JSON string with pretty formatting
+7. **`createWriteStream`** - Writes JSONL output to `output/output.jsonl`
 
 ## Project Structure
 
@@ -39,6 +40,7 @@ StreamProcessor/
 ├── pnpm-lock.yaml      # pnpm lock file
 ├── .gitignore          # Git ignore rules
 ├── transform/          # Transform stream classes (referenced in app.js)
+│   ├── ProgressTransform.js  # Tracks and displays stream progress
 │   ├── RowTransform.js       # Splits stream into CSV rows
 │   ├── CsvRowParser.js       # Parses CSV rows into field arrays
 │   ├── ObjectTransform.js    # Converts arrays to objects with headers
@@ -59,21 +61,17 @@ npm install
 
 ## Usage
 
-1. Place your CSV file in the `inputs/` directory (create if it doesn't exist)
-2. Update the `filePath` variable in `app.js` to point to your CSV file
-3. Run the processor:
-
 ```bash
-# Using Node.js directly
-node app.js
-
-# Or with pnpm
-pnpm start
+node app.js <path-to-csv-file>
 ```
 
 The output will be written to `output/output.jsonl` in JSON Lines format.
 
 ### Example
+
+```bash
+node app.js inputs/data.csv
+```
 
 **Input (input.csv):**
 ```csv
@@ -103,6 +101,9 @@ name,age,city
 ```
 
 ## Stream Classes
+
+### ProgressTransform
+Displays a real-time progress bar (`stderr`) showing bytes processed vs total file size. Uses `totalBytes` to calculate percentage and clears the line on completion.
 
 ### RowTransform
 Transforms a stream of text chunks into individual CSV rows by splitting on line endings (`\r\n` or `\n`). Handles buffering of partial lines across chunks.
